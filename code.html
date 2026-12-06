@@ -1,0 +1,2820 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090a14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="AetherSound — Pemutar Musik PWA Offline Modern dengan Desain Glassmorphism" />
+  <title>AetherSound — Offline Music PWA</title>
+
+  <!-- Dynamic Manifest & Apple Touch Icon will be injected here via JS -->
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+
+  <style>
+    /* ==========================================================================
+       1. CSS VARIABLES & RESET (GLASSMORPHISM DARK THEME)
+       ========================================================================== */
+    :root {
+      --bg-base: #070811;
+      --bg-surface: rgba(20, 24, 44, 0.52);
+      --bg-surface-hover: rgba(32, 38, 68, 0.68);
+      --bg-glass-heavy: rgba(14, 17, 34, 0.78);
+      --border-glass: rgba(255, 255, 255, 0.12);
+      --border-glass-bright: rgba(255, 255, 255, 0.24);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-primary: #8b5cf6;
+      --accent-secondary: #06b6d4;
+      --accent-pink: #ec4899;
+      --accent-emerald: #10b981;
+      --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+      --shadow-glow: 0 0 24px rgba(139, 92, 246, 0.35);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* ==========================================================================
+       2. AMBIENT ANIMATED BACKGROUND
+       ========================================================================== */
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, #131733 0%, #070811 75%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(85px);
+      opacity: 0.45;
+      will-change: transform;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      background: radial-gradient(circle, #7c3aed, transparent 70%);
+      top: -10%;
+      left: -8%;
+      animation-duration: 20s;
+    }
+
+    .orb-2 {
+      width: 380px;
+      height: 380px;
+      background: radial-gradient(circle, #0891b2, transparent 70%);
+      bottom: 10%;
+      right: -10%;
+      animation-duration: 24s;
+      animation-delay: -5s;
+    }
+
+    .orb-3 {
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, #db2777, transparent 70%);
+      top: 42%;
+      left: 35%;
+      opacity: 0.25;
+      animation-duration: 28s;
+      animation-delay: -10s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(35px, -25px, 0) scale(1.08); }
+      100% { transform: translate3d(-25px, 30px, 0) scale(0.95); }
+    }
+
+    /* ==========================================================================
+       3. GLASSMORPHISM UTILITIES & LAYOUT
+       ========================================================================== */
+    .glass-panel {
+      background: var(--bg-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      box-shadow: var(--shadow-glass);
+    }
+
+    .glass-heavy {
+      background: var(--bg-glass-heavy);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border-glass-bright);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 20px 18px 185px; /* Extra bottom padding for floating player + taskbar */
+    }
+
+    @media (min-width: 768px) {
+      .app-shell {
+        padding: 28px 32px 195px;
+      }
+    }
+
+    /* ==========================================================================
+       4. HEADER & STATUS BAR
+       ========================================================================== */
+    .top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-glow);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(to right, #fff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-text span {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      transition: all 0.3s ease;
+    }
+
+    .status-pill.offline {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fcd34d;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    .status-pill.offline .status-dot {
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+
+    .btn-install {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(6, 182, 212, 0.25));
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-install:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(139, 92, 246, 0.4);
+    }
+
+    /* ==========================================================================
+       5. SEARCH BAR & HERO FILTER
+       ========================================================================== */
+    .search-wrapper {
+      position: relative;
+      margin-bottom: 28px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 15px 48px 15px 48px;
+      border-radius: var(--radius-lg);
+      background: rgba(22, 27, 50, 0.58);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: rgba(139, 92, 246, 0.65);
+      background: rgba(28, 34, 62, 0.72);
+      box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.15);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: var(--text-secondary);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: none;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .search-clear.visible {
+      display: grid;
+    }
+
+    /* ==========================================================================
+       6. VIEWS & PAGE TRANSITIONS
+       ========================================================================== */
+    .view-section {
+      display: none;
+      animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-count {
+      font-size: 0.75rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border-glass);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--border-glass-bright);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-primary), #6366f1);
+      border: none;
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 4px 16px rgba(139, 92, 246, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(139, 92, 246, 0.5);
+    }
+
+    /* ==========================================================================
+       7. ALBUM CAROUSEL / GRID
+       ========================================================================== */
+    .albums-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+
+    @media (min-width: 640px) {
+      .albums-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px;
+      }
+    }
+
+    .album-card {
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, border-color 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .album-card:hover {
+      transform: translateY(-5px);
+      background: var(--bg-surface-hover);
+      border-color: var(--border-glass-bright);
+    }
+
+    .album-card.selected {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.3), var(--shadow-glass);
+    }
+
+    .album-art-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 10px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .album-art-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.4s ease;
+    }
+
+    .album-card:hover .album-art-wrap img {
+      transform: scale(1.06);
+    }
+
+    .album-play-badge {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(139, 92, 246, 0.92);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: all 0.25s ease;
+    }
+
+    .album-card:hover .album-play-badge,
+    .album-card.selected .album-play-badge {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .album-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .album-artist {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ==========================================================================
+       8. TRACK LIST & SONG ITEMS
+       ========================================================================== */
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .track-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+      position: relative;
+    }
+
+    .track-item:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-glass-bright);
+    }
+
+    .track-item.active {
+      background: linear-gradient(90deg, rgba(139, 92, 246, 0.22), rgba(6, 182, 212, 0.12));
+      border-color: rgba(139, 92, 246, 0.5);
+    }
+
+    .track-cover-btn {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+      background: #1e293b;
+    }
+
+    .track-cover-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .track-cover-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: grid;
+      place-items: center;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      color: #fff;
+    }
+
+    .track-item:hover .track-cover-overlay,
+    .track-item.active .track-cover-overlay {
+      opacity: 1;
+    }
+
+    /* Animated Equalizer Bars */
+    .eq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 16px;
+    }
+
+    .eq-bar {
+      width: 3px;
+      background: #a78bfa;
+      border-radius: 2px;
+      animation: eqBounce 0.8s ease-in-out infinite alternate;
+    }
+
+    .eq-bar:nth-child(1) { height: 6px; animation-delay: 0.1s; }
+    .eq-bar:nth-child(2) { height: 14px; animation-delay: 0.3s; }
+    .eq-bar:nth-child(3) { height: 9px; animation-delay: 0.5s; }
+    .eq-bar:nth-child(4) { height: 16px; animation-delay: 0.2s; }
+
+    .paused .eq-bar {
+      animation-play-state: paused;
+      height: 5px !important;
+    }
+
+    @keyframes eqBounce {
+      0% { height: 4px; }
+      100% { height: 16px; }
+    }
+
+    .track-info {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .track-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .track-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-item.active .track-title {
+      color: #c4b5fd;
+    }
+
+    .offline-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 0.65rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .track-meta {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .track-duration {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      display: none;
+    }
+
+    @media (min-width: 480px) {
+      .track-duration {
+        display: block;
+      }
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.liked {
+      color: var(--accent-pink);
+    }
+
+    /* ==========================================================================
+       9. CONTEXT DROPDOWN MENU (3 DOTS)
+       ========================================================================== */
+    .context-menu {
+      position: fixed;
+      z-index: 90;
+      min-width: 215px;
+      border-radius: var(--radius-md);
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .context-menu.open {
+      display: flex;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-weight: 500;
+      text-align: left;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .menu-item:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .menu-item.danger {
+      color: #fca5a5;
+    }
+
+    .menu-item.danger:hover {
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    /* ==========================================================================
+       10. PLAYLIST CARDS & EMPTY STATES
+       ========================================================================== */
+    .playlists-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .playlists-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .playlist-card {
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .playlist-card:hover {
+      background: var(--bg-surface-hover);
+      transform: translateY(-2px);
+      border-color: var(--border-glass-bright);
+    }
+
+    .playlist-card-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .playlist-icon-box {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(236, 72, 153, 0.35));
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      display: grid;
+      place-items: center;
+      color: #e9d5ff;
+      flex-shrink: 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      border-radius: var(--radius-xl);
+      color: var(--text-secondary);
+    }
+
+    .empty-state svg {
+      margin: 0 auto 12px;
+      opacity: 0.5;
+    }
+
+    .empty-state h3 {
+      color: var(--text-primary);
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .empty-state p {
+      font-size: 0.85rem;
+      max-width: 340px;
+      margin: 0 auto;
+    }
+
+    /* ==========================================================================
+       11. FLOATING NOW PLAYING BUBBLE (MINI PLAYER)
+       ========================================================================== */
+    .now-playing-bubble {
+      position: fixed;
+      left: 50%;
+      bottom: 88px;
+      transform: translateX(-50%) translateY(130%);
+      width: calc(100% - 28px);
+      max-width: 680px;
+      border-radius: 26px;
+      padding: 10px 14px 12px;
+      z-index: 60;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .now-playing-bubble.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .np-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .np-track-meta {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .np-disc {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 0 16px rgba(139, 92, 246, 0.4);
+      animation: spinDisc 12s linear infinite;
+      animation-play-state: paused;
+      position: relative;
+    }
+
+    .np-disc::after {
+      content: "";
+      position: absolute;
+      inset: 38%;
+      border-radius: 50%;
+      background: #0b0d1e;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .np-disc.spinning {
+      animation-play-state: running;
+    }
+
+    .np-disc img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    @keyframes spinDisc {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .np-titles {
+      min-width: 0;
+    }
+
+    .np-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .np-artist {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .np-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .np-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .np-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .np-btn-play {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      box-shadow: 0 4px 14px rgba(139, 92, 246, 0.45);
+    }
+
+    .np-btn-play:hover {
+      transform: scale(1.06);
+      background: linear-gradient(135deg, #9333ea, #0891b2);
+    }
+
+    .np-progress-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .np-time {
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      min-width: 32px;
+    }
+
+    .np-time.right {
+      text-align: right;
+    }
+
+    .progress-bar-container {
+      flex: 1;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    /* ==========================================================================
+       12. FLOATING GLASS TASKBAR (BOTTOM NAVIGATION)
+       ========================================================================== */
+    .floating-taskbar {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 520px;
+      border-radius: 999px;
+      padding: 6px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      z-index: 70;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 4px;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(6, 182, 212, 0.25));
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    }
+
+    /* ==========================================================================
+       13. MODALS & TOAST NOTIFICATIONS
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 5, 12, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 100;
+      display: none;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 400px;
+      border-radius: var(--radius-xl);
+      padding: 22px;
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border-glass-bright);
+      color: var(--text-primary);
+      font-size: 0.92rem;
+      outline: none;
+      margin-bottom: 16px;
+    }
+
+    .modal-input:focus {
+      border-color: var(--accent-primary);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: calc(100% - 32px);
+      max-width: 380px;
+    }
+
+    .toast {
+      padding: 11px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: center;
+      color: #fff;
+      background: rgba(18, 22, 42, 0.92);
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      animation: slideDownToast 0.25s ease forwards;
+    }
+
+    @keyframes slideDownToast {
+      from { opacity: 0; transform: translateY(-14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ambient Floating Background Orbs -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Toast Feedback Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Main Application Shell -->
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AetherSound</h1>
+          <span>Offline Synthesizer Music PWA</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="network-status" class="status-pill" title="Status Koneksi & Cache Offline">
+          <span class="status-dot"></span>
+          <span id="network-text">Online • Siap Offline</span>
+        </div>
+        <button id="btn-install-pwa" class="btn-install" style="display: none;" title="Instal Aplikasi ke Perangkat">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Install App</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================================
+         VIEW 1: BERANDA (HOME)
+         ======================================================================== -->
+    <main id="view-home" class="view-section active">
+      <!-- Real-Time Glass Search Bar -->
+      <div class="search-wrapper">
+        <svg class="search-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="search-input" class="search-input" placeholder="Cari lagu, artis, atau album..." autocomplete="off" />
+        <button id="search-clear" class="search-clear" aria-label="Hapus pencarian">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Featured Albums Section -->
+      <section id="albums-section">
+        <div class="section-header">
+          <h2 class="section-title">Album Pilihan</h2>
+          <button id="btn-reset-album" class="btn-ghost" style="display: none;">Tampilkan Semua</button>
+        </div>
+        <div id="albums-grid" class="albums-grid"></div>
+      </section>
+
+      <!-- Popular / Filtered Songs Section -->
+      <section>
+        <div class="section-header">
+          <h2 class="section-title">
+            <span id="songs-heading-text">Lagu Populer</span>
+            <span id="home-songs-count" class="badge-count">0</span>
+          </h2>
+          <button id="btn-save-all-offline" class="btn-ghost" title="Simpan semua lagu ke IndexedDB agar tersedia saat offline">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Simpan Semua Offline</span>
+          </button>
+        </div>
+        <div id="home-track-list" class="track-list"></div>
+      </section>
+    </main>
+
+    <!-- ========================================================================
+         VIEW 2: LAGU DISUKAI (LIKED SONGS)
+         ======================================================================== -->
+    <section id="view-liked" class="view-section">
+      <div class="section-header">
+        <h2 class="section-title">
+          <span>Lagu Disukai</span>
+          <span id="liked-count" class="badge-count">0</span>
+        </h2>
+      </div>
+      <div id="liked-track-list" class="track-list"></div>
+    </section>
+
+    <!-- ========================================================================
+         VIEW 3: TERSIMPAN OFFLINE (OFFLINE CACHE / INDEXEDDB)
+         ======================================================================== -->
+    <section id="view-offline" class="view-section">
+      <div class="section-header">
+        <h2 class="section-title">
+          <span>Tersimpan (Offline)</span>
+          <span id="offline-count" class="badge-count">0</span>
+        </h2>
+        <span style="font-size: 0.75rem; color: #6ee7b7;">IndexedDB Audio Storage</span>
+      </div>
+      <div id="offline-track-list" class="track-list"></div>
+    </section>
+
+    <!-- ========================================================================
+         VIEW 4: PLAYLIST SAYA (CUSTOM PLAYLISTS)
+         ======================================================================== -->
+    <section id="view-playlists" class="view-section">
+      <!-- Playlist List Mode -->
+      <div id="playlist-overview-mode">
+        <div class="section-header">
+          <h2 class="section-title">
+            <span>Playlist Saya</span>
+            <span id="playlists-count" class="badge-count">0</span>
+          </h2>
+          <button id="btn-open-create-playlist" class="btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Playlist Baru</span>
+          </button>
+        </div>
+        <div id="playlists-grid" class="playlists-grid"></div>
+      </div>
+
+      <!-- Playlist Detail Mode -->
+      <div id="playlist-detail-mode" style="display: none;">
+        <div class="section-header">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button id="btn-back-playlists" class="icon-btn glass-panel" aria-label="Kembali">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div>
+              <h2 id="detail-playlist-name" class="section-title">Nama Playlist</h2>
+              <span id="detail-playlist-meta" style="font-size: 0.78rem; color: var(--text-secondary);">0 lagu</span>
+            </div>
+          </div>
+          <button id="btn-delete-current-playlist" class="btn-ghost" style="color: #fca5a5; border-color: rgba(239, 68, 68, 0.35);">
+            Hapus Playlist
+          </button>
+        </div>
+        <div id="playlist-detail-tracks" class="track-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==========================================================================
+       FLOATING NOW PLAYING BUBBLE (MINI PLAYER)
+       ========================================================================== -->
+  <aside id="now-playing-bubble" class="now-playing-bubble glass-heavy" aria-label="Pemutar Musik Aktif">
+    <div class="np-main-row">
+      <div class="np-track-meta">
+        <div id="np-disc" class="np-disc">
+          <img id="np-cover" src="" alt="Album Cover" />
+        </div>
+        <div class="np-titles">
+          <div id="np-title" class="np-title">Pilih Lagu</div>
+          <div id="np-artist" class="np-artist">AetherSound Synth</div>
+        </div>
+      </div>
+
+      <div class="np-controls">
+        <button id="btn-prev" class="np-btn" aria-label="Lagu Sebelumnya">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="19 20 9 12 19 4 19 20"></polygon>
+            <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></line>
+          </svg>
+        </button>
+        <button id="btn-play-pause" class="np-btn np-btn-play" aria-label="Putar atau Jeda">
+          <svg id="icon-play" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+          <svg id="icon-pause" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" style="display: none;">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+        <button id="btn-next" class="np-btn" aria-label="Lagu Berikutnya">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 4 15 12 5 20 5 4"></polygon>
+            <line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="np-progress-row">
+      <span id="np-current-time" class="np-time">0:00</span>
+      <div id="np-progress-container" class="progress-bar-container" role="slider" aria-label="Posisi Lagu" tabindex="0">
+        <div class="progress-track">
+          <div id="np-progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+      <span id="np-total-time" class="np-time right">0:00</span>
+    </div>
+  </aside>
+
+  <!-- ==========================================================================
+       FLOATING GLASS TASKBAR (BOTTOM NAVIGATION)
+       ========================================================================== -->
+  <nav class="floating-taskbar glass-heavy" aria-label="Navigasi Utama">
+    <button class="nav-tab active" data-tab="home">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span>Beranda</span>
+    </button>
+    <button class="nav-tab" data-tab="liked">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+      </svg>
+      <span>Disukai</span>
+    </button>
+    <button class="nav-tab" data-tab="offline">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Tersimpan</span>
+    </button>
+    <button class="nav-tab" data-tab="playlists">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="8" y1="6" x2="21" y2="6"></line>
+        <line x1="8" y1="12" x2="21" y2="12"></line>
+        <line x1="8" y1="18" x2="21" y2="18"></line>
+        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+      </svg>
+      <span>Playlist</span>
+    </button>
+  </nav>
+
+  <!-- ==========================================================================
+       SONG CONTEXT MENU (3 DOTS DROPDOWN)
+       ========================================================================== -->
+  <div id="song-context-menu" class="context-menu glass-heavy" role="menu">
+    <button id="ctx-like" class="menu-item" role="menuitem">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+      </svg>
+      <span id="ctx-like-label">Sukai Lagu</span>
+    </button>
+    <button id="ctx-offline" class="menu-item" role="menuitem">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span id="ctx-offline-label">Simpan ke Offline</span>
+    </button>
+    <button id="ctx-playlist" class="menu-item" role="menuitem">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Tambahkan ke Playlist</span>
+    </button>
+    <button id="ctx-remove-from-playlist" class="menu-item danger" role="menuitem" style="display: none;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+      </svg>
+      <span>Keluarkan dari Playlist</span>
+    </button>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL: CREATE NEW PLAYLIST
+       ========================================================================== -->
+  <div id="modal-create-playlist" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box glass-heavy">
+      <div class="modal-header">
+        <h3 class="modal-title">Buat Playlist Baru</h3>
+        <button class="icon-btn" data-close-modal="modal-create-playlist" aria-label="Tutup">✕</button>
+      </div>
+      <input type="text" id="input-playlist-name" class="modal-input" placeholder="Contoh: Chill Coding Malam..." maxlength="40" />
+      <div class="modal-footer">
+        <button class="btn-ghost" data-close-modal="modal-create-playlist">Batal</button>
+        <button id="btn-confirm-create-playlist" class="btn-primary">Simpan Playlist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL: ADD SONG TO PLAYLIST
+       ========================================================================== -->
+  <div id="modal-add-to-playlist" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box glass-heavy">
+      <div class="modal-header">
+        <h3 class="modal-title">Pilih Playlist</h3>
+        <button class="icon-btn" data-close-modal="modal-add-to-playlist" aria-label="Tutup">✕</button>
+      </div>
+      <div id="modal-playlist-choices" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; margin-bottom: 14px;"></div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button id="btn-quick-new-playlist" class="btn-ghost">+ Playlist Baru</button>
+        <button class="btn-ghost" data-close-modal="modal-add-to-playlist">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden HTML5 Audio Element for Smooth Playback & Seeking -->
+  <audio id="audio-player" preload="auto"></audio>
+
+  <script>
+    /**
+     * ============================================================================
+     * AETHERSOUND OFFLINE MUSIC PWA — COMPLETE SINGLE-FILE ENGINE
+     * ============================================================================
+     * Modules:
+     * 1. Dynamic PWA Bootstrapper (Manifest Data URI + Inline Service Worker Blob)
+     * 2. Procedural SVG Cover Art Generator (100% Offline, Crisp Vector Art)
+     * 3. Polyphonic Ambient/Lo-Fi/Synthwave WAV Synthesizer (Offline Audio Blob Engine)
+     * 4. IndexedDB Storage Manager (Tracks Audio Blobs, Likes, Playlists)
+     * 5. Interactive UI Controller & Audio Player State Machine
+     */
+
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------------
+         1. DYNAMIC PWA MANIFEST & SERVICE WORKER REGISTRATION
+         ------------------------------------------------------------------------ */
+      function initPWA() {
+        // Generate SVG Icon Data URI for Manifest & Apple Touch Icon
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#8b5cf6"/>
+              <stop offset="100%" stop-color="#06b6d4"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="120" fill="#090a14"/>
+          <rect x="36" y="36" width="440" height="440" rx="100" fill="url(#g)" opacity="0.92"/>
+          <circle cx="256" cy="256" r="130" fill="none" stroke="#fff" stroke-width="24" opacity="0.3"/>
+          <path d="M210 330V170l135-24v150" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="182" cy="330" r="34" fill="#fff"/>
+          <circle cx="317" cy="304" r="34" fill="#fff"/>
+        </svg>`;
+        const iconDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+
+        const appleIconEl = document.getElementById("apple-touch-icon");
+        if (appleIconEl) appleIconEl.href = iconDataUri;
+
+        // Build Web App Manifest dynamically
+        const manifestObj = {
+          name: "AetherSound — Offline Music PWA",
+          short_name: "AetherSound",
+          description: "Pemutar Musik Glassmorphism Offline-First dengan Synthesizer Audio",
+          start_url: location.href,
+          display: "standalone",
+          background_color: "#070811",
+          theme_color: "#090a14",
+          orientation: "portrait-primary",
+          icons: [
+            {
+              src: iconDataUri,
+              sizes: "192x192",
+              type: "image/svg+xml",
+              purpose: "any maskable"
+            },
+            {
+              src: iconDataUri,
+              sizes: "512x512",
+              type: "image/svg+xml",
+              purpose: "any maskable"
+            }
+          ]
+        };
+
+        const manifestDataUri = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestObj));
+        const manifestEl = document.getElementById("pwa-manifest");
+        if (manifestEl) manifestEl.href = manifestDataUri;
+
+        // Register Dynamic Service Worker via Blob URL for App Shell Caching
+        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+          const swCode = `
+            const CACHE_NAME = 'aethersound-shell-v1';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => {
+                  return cache.addAll([self.registration.scope]).catch(() => {});
+                })
+              );
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (event) => {
+              if (event.request.method !== 'GET') return;
+              event.respondWith(
+                caches.match(event.request).then((cached) => {
+                  const networkFetch = fetch(event.request).then((response) => {
+                    if (response && response.status === 200) {
+                      const clone = response.clone();
+                      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                    }
+                    return response;
+                  }).catch(() => cached);
+                  return cached || networkFetch;
+                })
+              );
+            });
+          `;
+          try {
+            const swBlob = new Blob([swCode], { type: "application/javascript" });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).catch(() => {
+              // Silent fallback in sandboxed iframe environments
+            });
+          } catch (err) {
+            // Ignore in restricted preview frames
+          }
+        }
+
+        // Capture PWA Install Prompt
+        let deferredPrompt = null;
+        const installBtn = document.getElementById("btn-install-pwa");
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          installBtn.style.display = "inline-flex";
+        });
+
+        installBtn.addEventListener("click", async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === "accepted") {
+            showToast("Aplikasi berhasil diinstal!");
+          }
+          deferredPrompt = null;
+          installBtn.style.display = "none";
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+         2. PROCEDURAL SVG COVER ART GENERATOR
+         ------------------------------------------------------------------------ */
+      function createCoverArtDataUri(c1, c2, c3, patternType) {
+        let shapes = "";
+        if (patternType === 1) {
+          shapes = `
+            <circle cx="150" cy="150" r="110" fill="${c3}" opacity="0.35"/>
+            <circle cx="150" cy="150" r="70" fill="none" stroke="#fff" stroke-width="3" opacity="0.45"/>
+            <circle cx="150" cy="150" r="28" fill="#fff" opacity="0.85"/>
+          `;
+        } else if (patternType === 2) {
+          shapes = `
+            <polygon points="150,45 255,235 45,235" fill="none" stroke="#fff" stroke-width="4" opacity="0.5"/>
+            <polygon points="150,85 225,215 75,215" fill="${c3}" opacity="0.45"/>
+            <line x1="20" y1="190" x2="280" y2="190" stroke="#fff" stroke-width="2" opacity="0.4"/>
+          `;
+        } else if (patternType === 3) {
+          shapes = `
+            <rect x="65" y="65" width="170" height="170" rx="36" transform="rotate(18 150 150)" fill="${c3}" opacity="0.4"/>
+            <rect x="85" y="85" width="130" height="130" rx="28" transform="rotate(-12 150 150)" fill="none" stroke="#fff" stroke-width="3.5" opacity="0.6"/>
+          `;
+        } else {
+          shapes = `
+            <path d="M0,180 Q75,110 150,180 T300,180 L300,300 L0,300 Z" fill="${c3}" opacity="0.45"/>
+            <path d="M0,210 Q75,150 150,210 T300,210 L300,300 L0,300 Z" fill="#fff" opacity="0.2"/>
+            <circle cx="215" cy="85" r="34" fill="#fff" opacity="0.75"/>
+          `;
+        }
+
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+          <defs>
+            <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="${c1}"/>
+              <stop offset="100%" stop-color="${c2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="300" height="300" fill="url(#bg)"/>
+          ${shapes}
+        </svg>`;
+        return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      }
+
+      /* ------------------------------------------------------------------------
+         3. CATALOG DATA (4 ALBUMS, 8 RICH SYNTHESIZED TRACKS)
+         ------------------------------------------------------------------------ */
+      const ALBUMS = [
+        {
+          id: "alb-1",
+          title: "Neon Horizon",
+          artist: "Kairo Synth",
+          year: "2026",
+          cover: createCoverArtDataUri("#4f46e5", "#06b6d4", "#ec4899", 2)
+        },
+        {
+          id: "alb-2",
+          title: "Midnight Lo-Fi",
+          artist: "Luna Beats",
+          year: "2026",
+          cover: createCoverArtDataUri("#7c3aed", "#1e1b4b", "#f59e0b", 4)
+        },
+        {
+          id: "alb-3",
+          title: "Orbital Chill",
+          artist: "Aether Collective",
+          year: "2025",
+          cover: createCoverArtDataUri("#0f766e", "#1d4ed8", "#34d399", 1)
+        },
+        {
+          id: "alb-4",
+          title: "Cyber Dreams",
+          artist: "Vespera",
+          year: "2026",
+          cover: createCoverArtDataUri("#be185d", "#312e81", "#38bdf8", 3)
+        }
+      ];
+
+      // Each track has musical parameters so our offline synth generates distinct melodies & chords!
+      const TRACKS = [
+        {
+          id: "trk-1",
+          albumId: "alb-1",
+          title: "Starlight Boulevard",
+          artist: "Kairo Synth",
+          duration: 18,
+          synthConfig: { tempo: 112, chords: [[220, 261.63, 329.63], [174.61, 220, 261.63], [130.81, 196, 246.94], [196, 246.94, 293.66]], wave: "triangle", arp: true }
+        },
+        {
+          id: "trk-2",
+          albumId: "alb-1",
+          title: "Electric Mirage",
+          artist: "Kairo Synth",
+          duration: 16,
+          synthConfig: { tempo: 120, chords: [[164.81, 196, 246.94], [130.81, 164.81, 196], [146.83, 174.61, 220], [196, 246.94, 293.66]], wave: "sawtooth", arp: true }
+        },
+        {
+          id: "trk-3",
+          albumId: "alb-2",
+          title: "Rain on Glass",
+          artist: "Luna Beats",
+          duration: 20,
+          synthConfig: { tempo: 84, chords: [[174.61, 220, 261.63, 329.63], [164.81, 196, 246.94, 293.66], [146.83, 174.61, 220, 261.63], [130.81, 164.81, 196, 246.94]], wave: "sine", arp: false }
+        },
+        {
+          id: "trk-4",
+          albumId: "alb-2",
+          title: "Coffee & Code",
+          artist: "Luna Beats",
+          duration: 18,
+          synthConfig: { tempo: 90, chords: [[196, 246.94, 293.66, 369.99], [164.81, 196, 246.94, 293.66], [130.81, 164.81, 196, 246.94], [146.83, 220, 261.63, 329.63]], wave: "triangle", arp: false }
+        },
+        {
+          id: "trk-5",
+          albumId: "alb-3",
+          title: "Zero Gravity Drift",
+          artist: "Aether Collective",
+          duration: 22,
+          synthConfig: { tempo: 96, chords: [[130.81, 196, 293.66], [146.83, 220, 329.63], [164.81, 246.94, 392.00], [174.61, 261.63, 392.00]], wave: "sine", arp: true }
+        },
+        {
+          id: "trk-6",
+          albumId: "alb-3",
+          title: "Aurora Borealis",
+          artist: "Aether Collective",
+          duration: 19,
+          synthConfig: { tempo: 100, chords: [[220, 277.18, 329.63], [185.00, 220, 277.18], [146.83, 185.00, 220], [164.81, 207.65, 246.94]], wave: "triangle", arp: true }
+        },
+        {
+          id: "trk-7",
+          albumId: "alb-4",
+          title: "Tokyo Midnight Run",
+          artist: "Vespera",
+          duration: 16,
+          synthConfig: { tempo: 124, chords: [[146.83, 174.61, 220], [116.54, 146.83, 174.61], [130.81, 164.81, 196], [110.00, 130.81, 164.81]], wave: "sawtooth", arp: true }
+        },
+        {
+          id: "trk-8",
+          albumId: "alb-4",
+          title: "Crystal Echoes",
+          artist: "Vespera",
+          duration: 20,
+          synthConfig: { tempo: 105, chords: [[196, 233.08, 293.66], [155.56, 196, 233.08], [130.81, 155.56, 196], [146.83, 174.61, 220]], wave: "sine", arp: true }
+        }
+      ];
+
+      /* ------------------------------------------------------------------------
+         4. OFFLINE POLYPHONIC WAV SYNTHESIZER ENGINE
+         Generates genuine, warm, stereo WAV audio Blobs locally in milliseconds!
+         ------------------------------------------------------------------------ */
+      const generatedBlobCache = new Map();
+
+      function synthesizeTrackWavBlob(track) {
+        if (generatedBlobCache.has(track.id)) {
+          return generatedBlobCache.get(track.id);
+        }
+
+        const sampleRate = 22050; // Crisp & lightweight for fast offline rendering
+        const duration = track.duration;
+        const numSamples = sampleRate * duration;
+        const leftChannel = new Float32Array(numSamples);
+        const rightChannel = new Float32Array(numSamples);
+
+        const { tempo, chords, wave, arp } = track.synthConfig;
+        const beatDuration = 60 / tempo;
+        const barDuration = beatDuration * 4;
+
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          const barIndex = Math.floor(t / barDuration) % chords.length;
+          const barTime = t % barDuration;
+          const beatIndex = Math.floor(barTime / beatDuration);
+          const beatTime = barTime % beatDuration;
+          const chord = chords[barIndex];
+
+          // Smooth envelope per bar for lush pad chords
+          const padEnv = Math.min(1, barTime * 3.5) * Math.max(0.2, 1 - (barTime / barDuration) * 0.45);
+          let padSampleL = 0;
+          let padSampleR = 0;
+
+          for (let c = 0; c < chord.length; c++) {
+            const freq = chord[c];
+            const detuneL = freq * 0.998;
+            const detuneR = freq * 1.002;
+            padSampleL += Math.sin(2 * Math.PI * detuneL * t);
+            padSampleR += Math.sin(2 * Math.PI * detuneR * t);
+          }
+          padSampleL = (padSampleL / chord.length) * 0.24 * padEnv;
+          padSampleR = (padSampleR / chord.length) * 0.24 * padEnv;
+
+          // Sub-bass root note
+          const bassFreq = chord[0] * 0.5;
+          const bassEnv = Math.exp(-beatTime * 2.2);
+          const bassSample = Math.sin(2 * Math.PI * bassFreq * t) * 0.22 * bassEnv;
+
+          // Melodic Arpeggio / Bell Lead
+          let leadSample = 0;
+          if (arp) {
+            const eighthDuration = beatDuration * 0.5;
+            const stepIndex = Math.floor(barTime / eighthDuration);
+            const stepTime = barTime % eighthDuration;
+            const noteFreq = chord[stepIndex % chord.length] * 2;
+            const noteEnv = Math.exp(-stepTime * 7.5);
+            const osc = wave === "sawtooth"
+              ? (2 * ((noteFreq * t) % 1) - 1) * 0.5
+              : Math.sin(2 * Math.PI * noteFreq * t);
+            leadSample = osc * 0.16 * noteEnv;
+          } else {
+            // Soft Lo-Fi electric piano pluck on beats 0 and 2
+            if (beatIndex === 0 || beatIndex === 2) {
+              const noteFreq = chord[(beatIndex + barIndex) % chord.length] * 2;
+              const pluckEnv = Math.exp(-beatTime * 4.5);
+              leadSample = Math.sin(2 * Math.PI * noteFreq * t) * 0.17 * pluckEnv;
+            }
+          }
+
+          // Subtle Kick & Hi-Hat rhythm pulse
+          let drumSample = 0;
+          if (beatIndex === 0 || beatIndex === 2) {
+            const kickEnv = Math.exp(-beatTime * 18);
+            const kickFreq = 52 + 75 * Math.exp(-beatTime * 25);
+            drumSample += Math.sin(2 * Math.PI * kickFreq * beatTime) * 0.28 * kickEnv;
+          }
+          // Soft hi-hat tick
+          const hatTime = barTime % (beatDuration * 0.5);
+          const hatEnv = Math.exp(-hatTime * 45);
+          const pseudoNoise = Math.sin(i * 12.9898) * 43758.5453;
+          const whiteNoise = (pseudoNoise - Math.floor(pseudoNoise)) * 2 - 1;
+          drumSample += whiteNoise * 0.04 * hatEnv;
+
+          // Master fade in/out to avoid clicks
+          const masterFade = Math.min(1, t * 4) * Math.min(1, (duration - t) * 3);
+
+          leftChannel[i] = Math.max(-0.95, Math.min(0.95, (padSampleL + bassSample + leadSample * 0.85 + drumSample) * masterFade));
+          rightChannel[i] = Math.max(-0.95, Math.min(0.95, (padSampleR + bassSample + leadSample * 1.15 + drumSample) * masterFade));
+        }
+
+        const wavBlob = encodeStereoWav(leftChannel, rightChannel, sampleRate);
+        generatedBlobCache.set(track.id, wavBlob);
+        return wavBlob;
+      }
+
+      function encodeStereoWav(left, right, sampleRate) {
+        const length = left.length * 2;
+        const buffer = new ArrayBuffer(44 + length * 2);
+        const view = new DataView(buffer);
+
+        const writeString = (offset, str) => {
+          for (let i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+          }
+        };
+
+        writeString(0, "RIFF");
+        view.setUint32(4, 36 + length * 2, true);
+        writeString(8, "WAVE");
+        writeString(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 2, true); // Stereo
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 4, true);
+        view.setUint16(32, 4, true);
+        view.setUint16(34, 16, true);
+        writeString(36, "data");
+        view.setUint32(40, length * 2, true);
+
+        let offset = 44;
+        for (let i = 0; i < left.length; i++) {
+          const sL = Math.max(-1, Math.min(1, left[i]));
+          const sR = Math.max(-1, Math.min(1, right[i]));
+          view.setInt16(offset, sL < 0 ? sL * 0x8000 : sL * 0x7fff, true);
+          offset += 2;
+          view.setInt16(offset, sR < 0 ? sR * 0x8000 : sR * 0x7fff, true);
+          offset += 2;
+        }
+
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+
+      /* ------------------------------------------------------------------------
+         5. INDEXEDDB PERSISTENCE LAYER (OFFLINE TRACKS & USER LIBRARY)
+         ------------------------------------------------------------------------ */
+      const DB_NAME = "AetherSoundDB";
+      const DB_VERSION = 1;
+      let dbInstance = null;
+
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          if (dbInstance) return resolve(dbInstance);
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains("offlineTracks")) {
+              db.createObjectStore("offlineTracks", { keyPath: "id" });
+            }
+            if (!db.objectStoreNames.contains("userState")) {
+              db.createObjectStore("userState", { keyPath: "key" });
+            }
+          };
+          req.onsuccess = (e) => {
+            dbInstance = e.target.result;
+            resolve(dbInstance);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function dbSaveOfflineTrack(trackId, audioBlob) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("offlineTracks", "readwrite");
+          tx.objectStore("offlineTracks").put({
+            id: trackId,
+            blob: audioBlob,
+            savedAt: Date.now()
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function dbDeleteOfflineTrack(trackId) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("offlineTracks", "readwrite");
+          tx.objectStore("offlineTracks").delete(trackId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      async function dbGetOfflineTrack(trackId) {
+        const db = await openDatabase();
+        return new Promise((resolve) => {
+          const tx = db.transaction("offlineTracks", "readonly");
+          const req = tx.objectStore("offlineTracks").get(trackId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      async function dbGetAllOfflineTrackIds() {
+        const db = await openDatabase();
+        return new Promise((resolve) => {
+          const tx = db.transaction("offlineTracks", "readonly");
+          const req = tx.objectStore("offlineTracks").getAllKeys();
+          req.onsuccess = () => resolve(new Set(req.result || []));
+          req.onerror = () => resolve(new Set());
+        });
+      }
+
+      async function dbSaveUserState(key, value) {
+        const db = await openDatabase();
+        return new Promise((resolve) => {
+          const tx = db.transaction("userState", "readwrite");
+          tx.objectStore("userState").put({ key, value });
+          tx.oncomplete = () => resolve();
+        });
+      }
+
+      async function dbLoadUserState(key, fallback) {
+        const db = await openDatabase();
+        return new Promise((resolve) => {
+          const tx = db.transaction("userState", "readonly");
+          const req = tx.objectStore("userState").get(key);
+          req.onsuccess = () => resolve(req.result ? req.result.value : fallback);
+          req.onerror = () => resolve(fallback);
+        });
+      }
+
+      /* ------------------------------------------------------------------------
+         6. APPLICATION STATE
+         ------------------------------------------------------------------------ */
+      const state = {
+        activeTab: "home",
+        searchQuery: "",
+        selectedAlbumId: null,
+        likedTrackIds: new Set(),
+        offlineTrackIds: new Set(),
+        playlists: [], // [{ id, name, trackIds: [] }]
+        activePlaylistDetailId: null,
+
+        // Player state
+        queue: [...TRACKS],
+        currentTrackId: null,
+        isPlaying: false,
+        currentAudioUrl: null,
+
+        // Context menu target
+        contextTrackId: null,
+        contextPlaylistId: null
+      };
+
+      /* ------------------------------------------------------------------------
+         7. DOM REFERENCES & HELPERS
+         ------------------------------------------------------------------------ */
+      const audioEl = document.getElementById("audio-player");
+      const npBubble = document.getElementById("now-playing-bubble");
+      const npDisc = document.getElementById("np-disc");
+      const npCover = document.getElementById("np-cover");
+      const npTitle = document.getElementById("np-title");
+      const npArtist = document.getElementById("np-artist");
+      const iconPlay = document.getElementById("icon-play");
+      const iconPause = document.getElementById("icon-pause");
+      const npCurrentTime = document.getElementById("np-current-time");
+      const npTotalTime = document.getElementById("np-total-time");
+      const npProgressFill = document.getElementById("np-progress-fill");
+      const contextMenu = document.getElementById("song-context-menu");
+
+      function getAlbumById(albumId) {
+        return ALBUMS.find((a) => a.id === albumId) || ALBUMS[0];
+      }
+
+      function getTrackById(trackId) {
+        return TRACKS.find((t) => t.id === trackId);
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return "0:00";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${s < 10 ? "0" : ""}${s}`;
+      }
+
+      function showToast(message) {
+        const container = document.getElementById("toast-container");
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transform = "translateY(-10px)";
+          el.style.transition = "all 0.25s ease";
+          setTimeout(() => el.remove(), 260);
+        }, 2400);
+      }
+
+      /* ------------------------------------------------------------------------
+         8. AUDIO PLAYBACK ENGINE
+         ------------------------------------------------------------------------ */
+      async function playTrack(trackId, customQueue = null) {
+        const track = getTrackById(trackId);
+        if (!track) return;
+
+        if (customQueue && customQueue.length > 0) {
+          state.queue = customQueue;
+        }
+
+        // Toggle play/pause if clicking currently loaded track
+        if (state.currentTrackId === trackId && audioEl.src) {
+          togglePlayPause();
+          return;
+        }
+
+        state.currentTrackId = trackId;
+        const album = getAlbumById(track.albumId);
+
+        // Update Floating Now Playing Bubble UI immediately
+        npCover.src = album.cover;
+        npTitle.textContent = track.title;
+        npArtist.textContent = `${track.artist} • ${album.title}`;
+        npTotalTime.textContent = formatTime(track.duration);
+        npCurrentTime.textContent = "0:00";
+        npProgressFill.style.width = "0%";
+        npBubble.classList.add("visible");
+
+        // Retrieve audio Blob from IndexedDB if offline-saved, otherwise synthesize on the fly
+        let audioBlob = null;
+        const cachedRecord = await dbGetOfflineTrack(trackId);
+        if (cachedRecord && cachedRecord.blob) {
+          audioBlob = cachedRecord.blob;
+        } else {
+          audioBlob = synthesizeTrackWavBlob(track);
+        }
+
+        if (state.currentAudioUrl) {
+          URL.revokeObjectURL(state.currentAudioUrl);
+        }
+        state.currentAudioUrl = URL.createObjectURL(audioBlob);
+        audioEl.src = state.currentAudioUrl;
+
+        try {
+          await audioEl.play();
+          state.isPlaying = true;
+        } catch (err) {
+          state.isPlaying = false;
+        }
+
+        updatePlayerControlsUI();
+        renderAllViews();
+      }
+
+      function togglePlayPause() {
+        if (!state.currentTrackId) {
+          playTrack(TRACKS[0].id);
+          return;
+        }
+        if (audioEl.paused) {
+          audioEl.play().then(() => {
+            state.isPlaying = true;
+            updatePlayerControlsUI();
+            renderAllViews();
+          });
+        } else {
+          audioEl.pause();
+          state.isPlaying = false;
+          updatePlayerControlsUI();
+          renderAllViews();
+        }
+      }
+
+      function playNextTrack() {
+        if (!state.queue.length) return;
+        const idx = state.queue.findIndex((t) => t.id === state.currentTrackId);
+        const nextIdx = (idx + 1) % state.queue.length;
+        playTrack(state.queue[nextIdx].id);
+      }
+
+      function playPrevTrack() {
+        if (!state.queue.length) return;
+        if (audioEl.currentTime > 3) {
+          audioEl.currentTime = 0;
+          return;
+        }
+        const idx = state.queue.findIndex((t) => t.id === state.currentTrackId);
+        const prevIdx = (idx - 1 + state.queue.length) % state.queue.length;
+        playTrack(state.queue[prevIdx].id);
+      }
+
+      function updatePlayerControlsUI() {
+        if (state.isPlaying) {
+          iconPlay.style.display = "none";
+          iconPause.style.display = "block";
+          npDisc.classList.add("spinning");
+        } else {
+          iconPlay.style.display = "block";
+          iconPause.style.display = "none";
+          npDisc.classList.remove("spinning");
+        }
+      }
+
+      // Audio element listeners
+      audioEl.addEventListener("timeupdate", () => {
+        const cur = audioEl.currentTime || 0;
+        const dur = audioEl.duration || 1;
+        npCurrentTime.textContent = formatTime(cur);
+        npTotalTime.textContent = formatTime(dur);
+        const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
+        npProgressFill.style.width = `${pct}%`;
+      });
+
+      audioEl.addEventListener("ended", () => {
+        playNextTrack();
+      });
+
+      // Seek bar interaction
+      document.getElementById("np-progress-container").addEventListener("click", (e) => {
+        if (!audioEl.duration) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+        audioEl.currentTime = ratio * audioEl.duration;
+      });
+
+      /* ------------------------------------------------------------------------
+         9. USER ACTIONS (LIKE, OFFLINE SAVE, PLAYLISTS)
+         ------------------------------------------------------------------------ */
+      async function toggleLikeTrack(trackId) {
+        if (state.likedTrackIds.has(trackId)) {
+          state.likedTrackIds.delete(trackId);
+          showToast("Dihapus dari Lagu Disukai");
+        } else {
+          state.likedTrackIds.add(trackId);
+          showToast("Ditambahkan ke Lagu Disukai ♥");
+        }
+        await dbSaveUserState("likedTrackIds", Array.from(state.likedTrackIds));
+        renderAllViews();
+      }
+
+      async function toggleOfflineTrack(trackId) {
+        const track = getTrackById(trackId);
+        if (!track) return;
+
+        if (state.offlineTrackIds.has(trackId)) {
+          await dbDeleteOfflineTrack(trackId);
+          state.offlineTrackIds.delete(trackId);
+          showToast(`"${track.title}" dihapus dari penyimpanan offline`);
+        } else {
+          const wavBlob = synthesizeTrackWavBlob(track);
+          await dbSaveOfflineTrack(trackId, wavBlob);
+          state.offlineTrackIds.add(trackId);
+          showToast(`"${track.title}" tersimpan untuk mode offline!`);
+        }
+        renderAllViews();
+      }
+
+      async function saveAllTracksOffline() {
+        let newlySaved = 0;
+        for (const track of TRACKS) {
+          if (!state.offlineTrackIds.has(track.id)) {
+            const blob = synthesizeTrackWavBlob(track);
+            await dbSaveOfflineTrack(track.id, blob);
+            state.offlineTrackIds.add(track.id);
+            newlySaved++;
+          }
+        }
+        renderAllViews();
+        if (newlySaved > 0) {
+          showToast(`${newlySaved} lagu berhasil disimpan ke IndexedDB Offline!`);
+        } else {
+          showToast("Semua lagu sudah tersimpan offline.");
+        }
+      }
+
+      async function createPlaylist(name) {
+        const cleanName = name.trim();
+        if (!cleanName) return;
+        const newPl = {
+          id: "pl-" + Date.now(),
+          name: cleanName,
+          trackIds: []
+        };
+        state.playlists.push(newPl);
+        await dbSaveUserState("playlists", state.playlists);
+        showToast(`Playlist "${cleanName}" dibuat!`);
+        renderPlaylistsView();
+      }
+
+      async function addTrackToPlaylist(playlistId, trackId) {
+        const pl = state.playlists.find((p) => p.id === playlistId);
+        if (!pl) return;
+        if (!pl.trackIds.includes(trackId)) {
+          pl.trackIds.push(trackId);
+          await dbSaveUserState("playlists", state.playlists);
+          showToast(`Ditambahkan ke "${pl.name}"`);
+        } else {
+          showToast(`Lagu sudah ada di "${pl.name}"`);
+        }
+        renderPlaylistsView();
+      }
+
+      async function removeTrackFromPlaylist(playlistId, trackId) {
+        const pl = state.playlists.find((p) => p.id === playlistId);
+        if (!pl) return;
+        pl.trackIds = pl.trackIds.filter((id) => id !== trackId);
+        await dbSaveUserState("playlists", state.playlists);
+        showToast("Lagu dikeluarkan dari playlist");
+        renderPlaylistsView();
+      }
+
+      async function deletePlaylist(playlistId) {
+        state.playlists = state.playlists.filter((p) => p.id !== playlistId);
+        state.activePlaylistDetailId = null;
+        await dbSaveUserState("playlists", state.playlists);
+        showToast("Playlist dihapus");
+        renderPlaylistsView();
+      }
+
+      /* ------------------------------------------------------------------------
+         10. RENDERING COMPONENTS
+         ------------------------------------------------------------------------ */
+      function renderAlbums() {
+        const grid = document.getElementById("albums-grid");
+        const resetBtn = document.getElementById("btn-reset-album");
+        const q = state.searchQuery.toLowerCase();
+
+        const filteredAlbums = ALBUMS.filter(
+          (a) => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q)
+        );
+
+        resetBtn.style.display = state.selectedAlbumId ? "inline-flex" : "none";
+
+        if (filteredAlbums.length === 0) {
+          document.getElementById("albums-section").style.display = "none";
+          return;
+        }
+        document.getElementById("albums-section").style.display = "block";
+
+        grid.innerHTML = filteredAlbums
+          .map((album) => {
+            const isSelected = state.selectedAlbumId === album.id;
+            return `
+              <article class="album-card glass-panel ${isSelected ? "selected" : ""}" data-album-id="${album.id}">
+                <div class="album-art-wrap">
+                  <img src="${album.cover}" alt="${album.title}" loading="lazy" />
+                  <div class="album-play-badge" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                    </svg>
+                  </div>
+                </div>
+                <div class="album-title">${album.title}</div>
+                <div class="album-artist">${album.artist} • ${album.year}</div>
+              </article>
+            `;
+          })
+          .join("");
+
+        grid.querySelectorAll(".album-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            const id = card.dataset.albumId;
+            state.selectedAlbumId = state.selectedAlbumId === id ? null : id;
+            renderHomeView();
+          });
+        });
+      }
+
+      function createTrackItemHTML(track) {
+        const album = getAlbumById(track.albumId);
+        const isCurrent = state.currentTrackId === track.id;
+        const isLiked = state.likedTrackIds.has(track.id);
+        const isOffline = state.offlineTrackIds.has(track.id);
+
+        const overlayContent =
+          isCurrent && state.isPlaying
+            ? `<div class="eq-bars">
+                 <span class="eq-bar"></span>
+                 <span class="eq-bar"></span>
+                 <span class="eq-bar"></span>
+                 <span class="eq-bar"></span>
+               </div>`
+            : `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                 <polygon points="6 4 20 12 6 20 6 4"></polygon>
+               </svg>`;
+
+        return `
+          <div class="track-item glass-panel ${isCurrent ? "active" : ""}" data-track-id="${track.id}">
+            <button class="track-cover-btn" data-action="play" aria-label="Putar ${track.title}">
+              <img src="${album.cover}" alt="${album.title}" loading="lazy" />
+              <div class="track-cover-overlay">${overlayContent}</div>
+            </button>
+
+            <div class="track-info" data-action="play">
+              <div class="track-title-row">
+                <span class="track-title">${track.title}</span>
+                ${
+                  isOffline
+                    ? `<span class="offline-badge" title="Tersimpan Offline">
+                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                           <polyline points="20 6 9 17 4 12"></polyline>
+                         </svg>
+                         OFFLINE
+                       </span>`
+                    : ""
+                }
+              </div>
+              <div class="track-meta">${track.artist} • ${album.title}</div>
+            </div>
+
+            <div class="track-right">
+              <span class="track-duration">${formatTime(track.duration)}</span>
+              <button class="icon-btn ${isLiked ? "liked" : ""}" data-action="like" aria-label="Sukai Lagu" title="Sukai Lagu">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="${isLiked ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.1">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+              </button>
+              <button class="icon-btn" data-action="menu" aria-label="Opsi Lagu" title="Opsi Lainnya">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="12" cy="5" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="12" cy="19" r="2"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function attachTrackListEvents(containerEl, trackListArray, playlistIdContext = null) {
+        containerEl.querySelectorAll(".track-item").forEach((row) => {
+          const trackId = row.dataset.trackId;
+
+          row.querySelectorAll('[data-action="play"]').forEach((el) => {
+            el.addEventListener("click", () => playTrack(trackId, trackListArray));
+          });
+
+          row.querySelector('[data-action="like"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            toggleLikeTrack(trackId);
+          });
+
+          row.querySelector('[data-action="menu"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            openSongContextMenu(e.currentTarget, trackId, playlistIdContext);
+          });
+        });
+      }
+
+      function renderHomeView() {
+        renderAlbums();
+        const q = state.searchQuery.toLowerCase();
+        const headingEl = document.getElementById("songs-heading-text");
+
+        let filteredTracks = TRACKS.filter((t) => {
+          const alb = getAlbumById(t.albumId);
+          const matchesQuery =
+            t.title.toLowerCase().includes(q) ||
+            t.artist.toLowerCase().includes(q) ||
+            alb.title.toLowerCase().includes(q);
+          const matchesAlbum = !state.selectedAlbumId || t.albumId === state.selectedAlbumId;
+          return matchesQuery && matchesAlbum;
+        });
+
+        if (state.selectedAlbumId) {
+          const alb = getAlbumById(state.selectedAlbumId);
+          headingEl.textContent = `Album: ${alb.title}`;
+        } else if (q) {
+          headingEl.textContent = "Hasil Pencarian";
+        } else {
+          headingEl.textContent = "Lagu Populer";
+        }
+
+        document.getElementById("home-songs-count").textContent = filteredTracks.length;
+        const listEl = document.getElementById("home-track-list");
+
+        if (filteredTracks.length === 0) {
+          listEl.innerHTML = `
+            <div class="empty-state glass-panel">
+              <h3>Tidak ada lagu ditemukan</h3>
+              <p>Coba kata kunci pencarian lain atau reset filter album.</p>
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = filteredTracks.map(createTrackItemHTML).join("");
+        attachTrackListEvents(listEl, filteredTracks);
+      }
+
+      function renderLikedView() {
+        const likedTracks = TRACKS.filter((t) => state.likedTrackIds.has(t.id));
+        document.getElementById("liked-count").textContent = likedTracks.length;
+        const listEl = document.getElementById("liked-track-list");
+
+        if (likedTracks.length === 0) {
+          listEl.innerHTML = `
+            <div class="empty-state glass-panel">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+              <h3>Belum Ada Lagu Disukai</h3>
+              <p>Ketuk ikon hati pada lagu favoritmu untuk menyimpannya di koleksi ini.</p>
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = likedTracks.map(createTrackItemHTML).join("");
+        attachTrackListEvents(listEl, likedTracks);
+      }
+
+      function renderOfflineView() {
+        const offlineTracks = TRACKS.filter((t) => state.offlineTrackIds.has(t.id));
+        document.getElementById("offline-count").textContent = offlineTracks.length;
+        const listEl = document.getElementById("offline-track-list");
+
+        if (offlineTracks.length === 0) {
+          listEl.innerHTML = `
+            <div class="empty-state glass-panel">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <h3>Penyimpanan Offline Kosong</h3>
+              <p>Pilih menu titik tiga pada lagu lalu klik "Simpan ke Offline" untuk menyimpannya di IndexedDB browser.</p>
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = offlineTracks.map(createTrackItemHTML).join("");
+        attachTrackListEvents(listEl, offlineTracks);
+      }
+
+      function renderPlaylistsView() {
+        const overviewEl = document.getElementById("playlist-overview-mode");
+        const detailEl = document.getElementById("playlist-detail-mode");
+        document.getElementById("playlists-count").textContent = state.playlists.length;
+
+        if (state.activePlaylistDetailId) {
+          const pl = state.playlists.find((p) => p.id === state.activePlaylistDetailId);
+          if (!pl) {
+            state.activePlaylistDetailId = null;
+            renderPlaylistsView();
+            return;
+          }
+
+          overviewEl.style.display = "none";
+          detailEl.style.display = "block";
+          document.getElementById("detail-playlist-name").textContent = pl.name;
+          const plTracks = pl.trackIds.map(getTrackById).filter(Boolean);
+          document.getElementById("detail-playlist-meta").textContent = `${plTracks.length} lagu tersimpan`;
+
+          const detailList = document.getElementById("playlist-detail-tracks");
+          if (plTracks.length === 0) {
+            detailList.innerHTML = `
+              <div class="empty-state glass-panel">
+                <h3>Playlist Masih Kosong</h3>
+                <p>Buka menu titik tiga pada lagu mana saja lalu pilih "Tambahkan ke Playlist".</p>
+              </div>`;
+          } else {
+            detailList.innerHTML = plTracks.map(createTrackItemHTML).join("");
+            attachTrackListEvents(detailList, plTracks, pl.id);
+          }
+          return;
+        }
+
+        overviewEl.style.display = "block";
+        detailEl.style.display = "none";
+        const gridEl = document.getElementById("playlists-grid");
+
+        if (state.playlists.length === 0) {
+          gridEl.innerHTML = `
+            <div class="empty-state glass-panel" style="grid-column: 1 / -1;">
+              <h3>Belum Ada Playlist Kustom</h3>
+              <p>Klik tombol "+ Playlist Baru" di kanan atas untuk membuat koleksi musikmu sendiri.</p>
+            </div>`;
+          return;
+        }
+
+        gridEl.innerHTML = state.playlists
+          .map(
+            (pl) => `
+            <div class="playlist-card glass-panel" data-playlist-id="${pl.id}">
+              <div class="playlist-card-left">
+                <div class="playlist-icon-box">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                    <path d="M9 18V5l12-2v13"></path>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="16" r="3"></circle>
+                  </svg>
+                </div>
+                <div style="min-width: 0;">
+                  <div class="album-title">${pl.name}</div>
+                  <div class="album-artist">${pl.trackIds.length} lagu</div>
+                </div>
+              </div>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="color: var(--text-secondary);">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </div>
+          `
+          )
+          .join("");
+
+        gridEl.querySelectorAll(".playlist-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            state.activePlaylistDetailId = card.dataset.playlistId;
+            renderPlaylistsView();
+          });
+        });
+      }
+
+      function renderAllViews() {
+        renderHomeView();
+        renderLikedView();
+        renderOfflineView();
+        renderPlaylistsView();
+      }
+
+      /* ------------------------------------------------------------------------
+         11. CONTEXT MENU & MODALS CONTROLLER
+         ------------------------------------------------------------------------ */
+      function openSongContextMenu(anchorBtn, trackId, playlistIdContext = null) {
+        state.contextTrackId = trackId;
+        state.contextPlaylistId = playlistIdContext;
+
+        const isLiked = state.likedTrackIds.has(trackId);
+        const isOffline = state.offlineTrackIds.has(trackId);
+
+        document.getElementById("ctx-like-label").textContent = isLiked ? "Batal Sukai Lagu" : "Sukai Lagu";
+        document.getElementById("ctx-offline-label").textContent = isOffline ? "Hapus dari Offline" : "Simpan ke Offline";
+
+        const removePlBtn = document.getElementById("ctx-remove-from-playlist");
+        removePlBtn.style.display = playlistIdContext ? "flex" : "none";
+
+        const rect = anchorBtn.getBoundingClientRect();
+        contextMenu.classList.add("open");
+
+        const menuWidth = 220;
+        const menuHeight = playlistIdContext ? 176 : 135;
+        let left = rect.right - menuWidth;
+        let top = rect.bottom + 6;
+
+        if (left < 12) left = 12;
+        if (top + menuHeight > window.innerHeight - 90) {
+          top = rect.top - menuHeight - 6;
+        }
+
+        contextMenu.style.left = `${left}px`;
+        contextMenu.style.top = `${top}px`;
+      }
+
+      function closeContextMenu() {
+        contextMenu.classList.remove("open");
+      }
+
+      document.addEventListener("click", (e) => {
+        if (!contextMenu.contains(e.target)) {
+          closeContextMenu();
+        }
+      });
+
+      document.getElementById("ctx-like").addEventListener("click", () => {
+        if (state.contextTrackId) toggleLikeTrack(state.contextTrackId);
+        closeContextMenu();
+      });
+
+      document.getElementById("ctx-offline").addEventListener("click", () => {
+        if (state.contextTrackId) toggleOfflineTrack(state.contextTrackId);
+        closeContextMenu();
+      });
+
+      document.getElementById("ctx-remove-from-playlist").addEventListener("click", () => {
+        if (state.contextTrackId && state.contextPlaylistId) {
+          removeTrackFromPlaylist(state.contextPlaylistId, state.contextTrackId);
+        }
+        closeContextMenu();
+      });
+
+      document.getElementById("ctx-playlist").addEventListener("click", () => {
+        closeContextMenu();
+        openAddToPlaylistModal();
+      });
+
+      function openModal(id) {
+        document.getElementById(id).classList.add("open");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove("open");
+      }
+
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+      });
+
+      function openAddToPlaylistModal() {
+        const container = document.getElementById("modal-playlist-choices");
+        if (state.playlists.length === 0) {
+          container.innerHTML = `<p style="font-size: 0.85rem; color: var(--text-secondary); text-align: center; padding: 14px 0;">Kamu belum punya playlist. Buat playlist baru terlebih dahulu.</p>`;
+        } else {
+          container.innerHTML = state.playlists
+            .map(
+              (pl) => `
+              <button class="menu-item glass-panel" data-choose-pl="${pl.id}">
+                <span>🎵</span>
+                <span style="flex: 1;">${pl.name}</span>
+                <span style="font-size: 0.75rem; color: var(--text-secondary);">${pl.trackIds.length} lagu</span>
+              </button>
+            `
+            )
+            .join("");
+
+          container.querySelectorAll("[data-choose-pl]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              addTrackToPlaylist(btn.dataset.choosePl, state.contextTrackId);
+              closeModal("modal-add-to-playlist");
+            });
+          });
+        }
+        openModal("modal-add-to-playlist");
+      }
+
+      /* ------------------------------------------------------------------------
+         12. NAVIGATION, SEARCH & NETWORK STATUS EVENTS
+         ------------------------------------------------------------------------ */
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll(".nav-tab").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === tabName);
+        });
+        document.querySelectorAll(".view-section").forEach((sec) => {
+          sec.classList.toggle("active", sec.id === `view-${tabName}`);
+        });
+        if (tabName === "playlists") {
+          state.activePlaylistDetailId = null;
+          renderPlaylistsView();
+        }
+      }
+
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      // Search Input
+      const searchInput = document.getElementById("search-input");
+      const searchClear = document.getElementById("search-clear");
+
+      searchInput.addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        searchClear.classList.toggle("visible", state.searchQuery.length > 0);
+        renderHomeView();
+      });
+
+      searchClear.addEventListener("click", () => {
+        state.searchQuery = "";
+        searchInput.value = "";
+        searchClear.classList.remove("visible");
+        renderHomeView();
+      });
+
+      document.getElementById("btn-reset-album").addEventListener("click", () => {
+        state.selectedAlbumId = null;
+        renderHomeView();
+      });
+
+      document.getElementById("btn-save-all-offline").addEventListener("click", saveAllTracksOffline);
+
+      // Player Controls
+      document.getElementById("btn-play-pause").addEventListener("click", togglePlayPause);
+      document.getElementById("btn-next").addEventListener("click", playNextTrack);
+      document.getElementById("btn-prev").addEventListener("click", playPrevTrack);
+
+      // Playlist Modals
+      document.getElementById("btn-open-create-playlist").addEventListener("click", () => {
+        document.getElementById("input-playlist-name").value = "";
+        openModal("modal-create-playlist");
+        setTimeout(() => document.getElementById("input-playlist-name").focus(), 80);
+      });
+
+      document.getElementById("btn-quick-new-playlist").addEventListener("click", () => {
+        closeModal("modal-add-to-playlist");
+        document.getElementById("input-playlist-name").value = "";
+        openModal("modal-create-playlist");
+      });
+
+      document.getElementById("btn-confirm-create-playlist").addEventListener("click", async () => {
+        const val = document.getElementById("input-playlist-name").value;
+        if (!val.trim()) return;
+        await createPlaylist(val);
+        closeModal("modal-create-playlist");
+      });
+
+      document.getElementById("input-playlist-name").addEventListener("keydown", async (e) => {
+        if (e.key === "Enter") {
+          const val = e.target.value;
+          if (!val.trim()) return;
+          await createPlaylist(val);
+          closeModal("modal-create-playlist");
+        }
+      });
+
+      document.getElementById("btn-back-playlists").addEventListener("click", () => {
+        state.activePlaylistDetailId = null;
+        renderPlaylistsView();
+      });
+
+      document.getElementById("btn-delete-current-playlist").addEventListener("click", () => {
+        if (state.activePlaylistDetailId) {
+          deletePlaylist(state.activePlaylistDetailId);
+        }
+      });
+
+      // Online / Offline Network Indicator
+      function updateNetworkBadge() {
+        const pill = document.getElementById("network-status");
+        const text = document.getElementById("network-text");
+        if (navigator.onLine) {
+          pill.classList.remove("offline");
+          text.textContent = "Online • Siap Offline";
+        } else {
+          pill.classList.add("offline");
+          text.textContent = "Mode Offline Aktif";
+        }
+      }
+
+      window.addEventListener("online", () => {
+        updateNetworkBadge();
+        showToast("Koneksi internet kembali online");
+      });
+
+      window.addEventListener("offline", () => {
+        updateNetworkBadge();
+        showToast("Kamu sedang offline — Pemutar tetap berjalan normal!");
+      });
+
+      /* ------------------------------------------------------------------------
+         13. BOOTSTRAP APPLICATION
+         ------------------------------------------------------------------------ */
+      async function bootstrap() {
+        initPWA();
+        updateNetworkBadge();
+
+        // Hydrate state from IndexedDB
+        const [savedLikes, savedPlaylists, savedOfflineIds] = await Promise.all([
+          dbLoadUserState("likedTrackIds", []),
+          dbLoadUserState("playlists", []),
+          dbGetAllOfflineTrackIds()
+        ]);
+
+        state.likedTrackIds = new Set(savedLikes);
+        state.playlists = savedPlaylists;
+        state.offlineTrackIds = savedOfflineIds;
+
+        // Pre-cache the first 2 tracks automatically on first launch for instant offline readiness
+        if (state.offlineTrackIds.size === 0) {
+          for (const starterTrack of TRACKS.slice(0, 2)) {
+            const blob = synthesizeTrackWavBlob(starterTrack);
+            await dbSaveOfflineTrack(starterTrack.id, blob);
+            state.offlineTrackIds.add(starterTrack.id);
+          }
+        }
+
+        renderAllViews();
+      }
+
+      window.addEventListener("DOMContentLoaded", bootstrap);
+    })();
+  </script>
+</body>
+</html>
